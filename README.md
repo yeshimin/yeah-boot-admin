@@ -130,3 +130,7 @@ src
 升级时先在独立分支合并上游，再恢复自定义的 `api`、`types`、`views` 与资源配置；随后执行类型检查、Lint、生产构建，并以完整权限和只读权限角色验证菜单、按钮和接口行为。
 
 详细步骤见[新增业务页面](https://docs.yeahboot.com/frontend/new-page)、[请求与登录状态](https://docs.yeahboot.com/frontend/request-auth)和[新增业务模块](https://docs.yeahboot.com/backend/new-module)。
+
+## License
+
+[Apache License 2.0](./LICENSE)
