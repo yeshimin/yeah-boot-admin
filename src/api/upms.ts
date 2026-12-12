@@ -15,6 +15,7 @@ import type {
   SysPostEntity,
   SysResEntity,
   SysResGroupEntity,
+  SysResGroupTreeNode,
   SysResMountEntity,
   SysResMountItem,
   SysRoleEntity,
@@ -134,11 +135,15 @@ export function deleteUsers(ids: number[], options?: { suppressErrorMessage?: bo
   })
 }
 
-export function queryRoles(params: RoleQueryParams) {
+export function queryRoles(
+  params: RoleQueryParams,
+  options?: { suppressErrorMessage?: boolean },
+) {
   return request<PageResponse<SysRoleEntity>>({
     url: '/admin/sysRole/crud/query',
     method: 'get',
     params,
+    ...options,
   })
 }
 
@@ -177,11 +182,15 @@ export function deleteRoles(ids: number[], options?: { suppressErrorMessage?: bo
   })
 }
 
-export function getViewResourceTree(params?: Record<string, unknown>) {
+export function getViewResourceTree(
+  params?: Record<string, unknown>,
+  options?: { suppressErrorMessage?: boolean },
+) {
   return request<ResourceTreeNode[]>({
     url: '/admin/sysRes/viewTree',
     method: 'get',
     params,
+    ...options,
   })
 }
 
@@ -190,6 +199,14 @@ export function getApiResourceTree(params?: Record<string, unknown>) {
     url: '/admin/sysRes/apiTree',
     method: 'get',
     params,
+  })
+}
+
+export function getResourceGroupTree(options?: { suppressErrorMessage?: boolean }) {
+  return request<SysResGroupTreeNode[]>({
+    url: '/admin/sysResGroup/tree',
+    method: 'get',
+    ...options,
   })
 }
 

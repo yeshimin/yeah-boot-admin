@@ -42,9 +42,11 @@ const ConfigManage = () => import('../views/system/ConfigManage.vue')
 const AreaManage = () => import('../views/system/AreaManage.vue')
 const FileManage = () => import('../views/system/FileManage.vue')
 const StorageManage = () => import('../views/system/StorageManage.vue')
+const CodeGenerator = () => import('../views/system/CodeGenerator.vue')
 const ProfileView = () => import('../views/profile/ProfileView.vue')
 const NotificationCenterView = () => import('../views/notification/NotificationCenterView.vue')
 const HomeView = () => import('../views/home/HomeView.vue')
+const NotFoundView = () => import('../views/error/404.vue')
 const backendViewModules = import.meta.glob('../views/**/*.vue')
 const registeredDynamicRouteNames = new Set<string>()
 const STATIC_MANAGED_MENU_PATHS = new Set(['/notifications'])
@@ -61,6 +63,7 @@ const BACKEND_COMPONENT_MAP: Record<string, () => Promise<unknown>> = {
   'system/area/index': AreaManage,
   'system/file/index': FileManage,
   'system/storage/index': StorageManage,
+  'system/codegen/index': CodeGenerator,
   'area/index': AreaManage,
   'area/province/index': AreaManage,
   'area/city/index': AreaManage,
@@ -172,10 +175,16 @@ const asyncRoutes = [
         component: ConfigManage,
         meta: { title: '系统参数' },
       },
+      {
+        path: '/system/codegen',
+        name: 'system-codegen',
+        component: CodeGenerator,
+        meta: { title: '代码生成' },
+      },
     ],
   },
-  // 404 必须放在最后
-  { path: '/:pathMatch(.*)*', redirect: '/404', hidden: true },
+  // 404 必须放在最后；用组件承接，避免 redirect 在路由守卫前把动态路由目标吃掉
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView, meta: { title: '404' }, hidden: true },
 ]
 
 const router = createRouter({
@@ -260,6 +269,7 @@ function buildDynamicRouteNode(node: ResourceTreeNode): RouteRecordRaw {
 function ensureDynamicRoutes(resources: ResourceTreeNode[]) {
   const dynamicMenus = resources.filter(
     (item) => hasInternalRouteNode(item)
+      && !isPageResourceType(item.type)
       && !item.path?.startsWith('/system')
       && !STATIC_MANAGED_MENU_PATHS.has(item.path || ''),
   )
@@ -270,6 +280,51 @@ function ensureDynamicRoutes(resources: ResourceTreeNode[]) {
       registeredDynamicRouteNames.add(String(route.name))
     }
   })
+
+  // 静态管理目录（如 /system）下新增的后端页面，补充为动态路由
+  const registeredPaths = new Set(router.getRoutes().map((route) => route.path))
+  collectPageNodes(resources).forEach((node) => {
+    const path = node.path
+    if (!path || registeredPaths.has(path)) {
+      return
+    }
+    const name = `dynamic-page-${node.id}`
+    if (router.hasRoute(name)) {
+      return
+    }
+    router.addRoute({
+      path,
+      name,
+      component: Layout,
+      children: [
+        {
+          path: '',
+          name: `dynamic-${node.id}`,
+          component: resolveBackendView(node.component),
+          meta: {
+            title: node.name,
+            icon: node.icon,
+            backendComponent: node.component,
+          },
+        },
+      ],
+    })
+    registeredPaths.add(path)
+    registeredDynamicRouteNames.add(name)
+  })
+}
+
+function collectPageNodes(resources: ResourceTreeNode[]): ResourceTreeNode[] {
+  const pages: ResourceTreeNode[] = []
+  resources.forEach((node) => {
+    if (!node.isLink && isPageResourceType(node.type) && node.path) {
+      pages.push(node)
+    }
+    if (node.children?.length) {
+      pages.push(...collectPageNodes(node.children))
+    }
+  })
+  return pages
 }
 
 // 路由守卫
@@ -313,6 +368,12 @@ router.beforeEach(async (to) => {
   if (hasConcreteRoute && !matchedConcreteRoute) {
     return {
       path: to.fullPath,
+      replace: true,
+    }
+  }
+  if (!hasConcreteRoute && to.path !== '/404') {
+    return {
+      path: '/404',
       replace: true,
     }
   }

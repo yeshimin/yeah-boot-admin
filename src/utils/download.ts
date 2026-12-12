@@ -97,3 +97,43 @@ export async function downloadByUrl(url: string, fallbackName: string): Promise<
     fileName: parseFileName(response.headers.get('content-disposition'), fallbackName),
   }
 }
+
+export async function downloadByPost(
+  url: string,
+  data: unknown,
+  fallbackName: string,
+): Promise<DownloadResult> {
+  const token = getToken()
+  let response: Response
+
+  try {
+    response = await fetch(resolveApiUrl(url), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json;charset=utf-8',
+        ...(token
+          ? {
+              Authorization: `Bearer ${token}`,
+            }
+          : {}),
+      },
+      body: JSON.stringify(data),
+    })
+  } catch (error) {
+    ElMessage.error('下载请求失败，请检查网络或后端服务')
+    throw error
+  }
+
+  if (!response.ok) {
+    return rejectDownload(response, `下载失败：${response.status}`)
+  }
+
+  if (isJsonResponse(response)) {
+    return rejectDownload(response, '下载失败：接口未返回文件内容')
+  }
+
+  return {
+    blob: await response.blob(),
+    fileName: parseFileName(response.headers.get('content-disposition'), fallbackName),
+  }
+}
